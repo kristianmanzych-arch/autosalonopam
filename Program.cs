@@ -6,29 +6,47 @@ namespace AutoSalon
 {
     internal class Program
     {
-        const int SampleCapacity = 100;
+        const int Capacity = 100;
 
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
-            // Масив значень (наприклад, цін авто) та лічильник оголошені в Main і передаються параметрами
-            double[] prices = new double[SampleCapacity];
+            // Паралельні масиви головної сутності «Автомобіль» (тема №16)
+            int[] ids = new int[Capacity];
+            string[] vins = new string[Capacity];
+            string[] brands = new string[Capacity];
+            int[] modelIds = new int[Capacity];
+            int[] years = new int[Capacity];
+            int[] mileages = new int[Capacity];
+            string[] colors = new string[Capacity];
+            double[] prices = new double[Capacity];
+            bool[] isSold = new bool[Capacity];
+
             int count = 0;
+            int nextId = 1;
 
             bool running = true;
 
             while (running)
             {
-                ShowMenu();
+                ShowMenu(count);
                 string choice = Console.ReadLine() ?? string.Empty;
                 Console.WriteLine();
 
                 switch (choice.Trim())
                 {
                     case "1":
+                        ShowAllCars(ids, vins, brands, modelIds, years, mileages, colors, prices, isSold, count);
+                        Pause();
+                        break;
+
                     case "2":
+                        AddCar(ids, vins, brands, modelIds, years, mileages, colors, prices, isSold, ref count, ref nextId, Capacity);
+                        Pause();
+                        break;
+
                     case "3":
                     case "4":
                     case "5":
@@ -57,30 +75,7 @@ namespace AutoSalon
                         break;
 
                     case "14":
-                        double newValue = ReadDouble("Введіть значення ціни (0..1000000): ", 0.0, 1000000.0);
-                        AddValue(prices, ref count, newValue, SampleCapacity);
-                        Console.WriteLine($"Поточний лічильник у Main: {count}");
-                        Pause();
-                        break;
-
-                    case "15":
-                        PrintValuesTable(prices, count);
-                        Pause();
-                        break;
-
-                    case "16":
-                        int indexToRemove = ReadInt("Введіть індекс елемента для видалення: ", 0, SampleCapacity - 1);
-                        RemoveAt(prices, ref count, indexToRemove);
-                        Pause();
-                        break;
-
-                    case "17":
-                        ShowStatistics(prices, count);
-                        Pause();
-                        break;
-
-                    case "18":
-                        DemonstrateValueVsReference();
+                        SeedSampleCars(ids, vins, brands, modelIds, years, mileages, colors, prices, isSold, ref count, ref nextId, Capacity);
                         Pause();
                         break;
 
@@ -97,131 +92,186 @@ namespace AutoSalon
             }
         }
 
-        // Додає значення в масив і збільшує лічильник через ref
-        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        // Додає новий автомобіль у паралельні масиви з попередньою перевіркою кожного поля
+        static void AddCar(
+            int[] ids, string[] vins, string[] brands, int[] modelIds,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int count, ref int nextId, int capacity)
         {
             if (count >= capacity)
             {
-                Console.WriteLine("Сховище заповнене.");
+                Console.WriteLine("Сховище заповнене (максимум 100 записів). Додавання неможливе.");
                 return;
             }
 
-            values[count] = newValue;
+            int currentYear = DateTime.Now.Year;
+            string vin = ReadNonEmptyText("Введіть VIN-код авто: ", 5);
+            string brand = ReadNonEmptyText("Введіть марку авто: ", 2);
+            int modelId = ReadInt("Введіть код моделі з довідника (1..50): ", 1, 50);
+            int year = ReadInt($"Введіть рік випуску (1900..{currentYear}): ", 1900, currentYear);
+            int mileage = ReadInt("Введіть пробіг, км (0..1000000): ", 0, 1000000);
+            string color = ReadNonEmptyText("Введіть колір авто: ", 2);
+            double price = ReadDouble("Введіть ціну авто (0..5000000): ", 0.0, 5000000.0);
+            bool sold = ReadBool("Чи проданий автомобіль? (так/ні): ");
+
+            ids[count] = nextId;
+            vins[count] = vin;
+            brands[count] = brand;
+            modelIds[count] = modelId;
+            years[count] = year;
+            mileages[count] = mileage;
+            colors[count] = color;
+            prices[count] = price;
+            isSold[count] = sold;
+
             count++;
-            Console.WriteLine($"Додано значення {newValue:F2}. Записів: {count}.");
+            nextId++;
+
+            Console.WriteLine($"Автомобіль успішно додано під номером №{ids[count - 1]}. Записів у сховищі: {count}.");
         }
 
-        // Виводить вміст масиву до count таблицею з номерами позицій
-        static void PrintValuesTable(double[] values, int count)
+        // Виводить усі автомобілі таблицею та підсумкову величину теми
+        static void ShowAllCars(
+            int[] ids, string[] vins, string[] brands, int[] modelIds,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            int count)
         {
             if (count == 0)
             {
-                Console.WriteLine("Масив порожній.");
+                Console.WriteLine("Сховище порожнє. Записів поки немає.");
                 return;
             }
 
-            Console.WriteLine($"{"№",6} | {"Значення",14}");
-            Console.WriteLine(new string('-', 24));
+            Console.WriteLine($"{"№",4} | {"VIN",-17} | {"Марка",-14} | {"Мод.",4} | {"Рік",4} | {"Пробіг",8} | {"Колір",-12} | {"Ціна",12} | {"Проданий",8}");
+            Console.WriteLine(new string('-', 108));
+
             for (int i = 0; i < count; i++)
             {
-                Console.WriteLine($"{i,6} | {values[i],14:F2}");
+                string soldLabel = isSold[i] ? "так" : "ні";
+                Console.WriteLine($"{ids[i],4} | {vins[i],-17} | {brands[i],-14} | {modelIds[i],4} | {years[i],4} | {mileages[i],8} | {colors[i],-12} | {prices[i],12:F2} | {soldLabel,8}");
             }
-            Console.WriteLine($"Усього елементів: {count}");
+
+            double avgPrice = CalculateAveragePrice(prices, count);
+            int soldCount = CountSoldCars(isSold, count);
+
+            Console.WriteLine();
+            Console.WriteLine($"Записів: {count}.");
+            Console.WriteLine($"Підсумкова величина: середня ціна авто = {avgPrice:F2}; продано авто = {soldCount}.");
         }
 
-        // Видаляє елемент за індексом зі зсувом решти вліво та зменшує лічильник через ref
-        static void RemoveAt(double[] values, ref int count, int index)
-        {
-            if (index < 0 || index >= count)
-            {
-                Console.WriteLine("Неправильний номер елемента. Змін не виконано.");
-                return;
-            }
-
-            for (int i = index; i < count - 1; i++)
-            {
-                values[i] = values[i + 1];
-            }
-
-            count--;
-            Console.WriteLine($"Елемент за індексом {index} видалено. Залишилось: {count}.");
-        }
-
-        // Обчислює найбільше значення та його індекс через out-параметри
-        static void FindMaxValue(double[] values, int count, out double maxValue, out int maxIndex)
-        {
-            maxValue = values[0];
-            maxIndex = 0;
-
-            for (int i = 1; i < count; i++)
-            {
-                if (values[i] > maxValue)
-                {
-                    maxValue = values[i];
-                    maxIndex = i;
-                }
-            }
-        }
-
-        // Виводить статистику масиву, перевіряючи випадок порожнього набору
-        static void ShowStatistics(double[] values, int count)
+        // Обчислює середню ціну автомобілів (повертає 0 для порожнього сховища)
+        static double CalculateAveragePrice(double[] prices, int count)
         {
             if (count == 0)
             {
-                Console.WriteLine("Немає даних для статистики: набір порожній.");
-                return;
+                return 0.0;
             }
 
             double sum = 0.0;
             for (int i = 0; i < count; i++)
             {
-                sum += values[i];
+                sum += prices[i];
             }
 
-            double average = sum / count;
-            FindMaxValue(values, count, out double maxVal, out int maxIdx);
-
-            Console.WriteLine($"Кількість елементів: {count}");
-            Console.WriteLine($"Сума: {sum:F2}");
-            Console.WriteLine($"Середнє значення: {average:F2}");
-            Console.WriteLine($"Найбільше значення: {maxVal:F2} (індекс {maxIdx})");
+            return sum / count;
         }
 
-        // Демонструє різницю між передаванням значимого типу за значенням та зміною елемента масиву
-        static void DemonstrateValueVsReference()
+        // Підраховує кількість проданих автомобілів
+        static int CountSoldCars(bool[] isSold, int count)
         {
-            int number = 50;
-            Console.WriteLine($"До виклику TryModifyInt: number = {number}");
-            TryModifyInt(number);
-            Console.WriteLine($"Після виклику TryModifyInt: number = {number} (значення в Main не змінилось)");
-
-            double[] demoArray = new double[] { 15000.0, 22000.0 };
-            Console.WriteLine($"До виклику ModifyFirstArrayElement: demoArray[0] = {demoArray[0]:F2}");
-            ModifyFirstArrayElement(demoArray);
-            Console.WriteLine($"Після виклику ModifyFirstArrayElement: demoArray[0] = {demoArray[0]:F2} (зміна елемента масиву видна ззовні)");
-        }
-
-        // Намагається змінити параметр значимого типу без ref — змінюється лише копія
-        static void TryModifyInt(int value)
-        {
-            value += 100;
-        }
-
-        // Змінює елемент масиву за посиланням на масив у пам'яті
-        static void ModifyFirstArrayElement(double[] arr)
-        {
-            if (arr.Length > 0)
+            int totalSold = 0;
+            for (int i = 0; i < count; i++)
             {
-                arr[0] += 2500.0;
+                if (isSold[i])
+                {
+                    totalSold++;
+                }
+            }
+
+            return totalSold;
+        }
+
+        // Заповнює сховище 6 готовими записами автомобілів для швидкої перевірки
+        static void SeedSampleCars(
+            int[] ids, string[] vins, string[] brands, int[] modelIds,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int count, ref int nextId, int capacity)
+        {
+            string[] sVins = { "WVWZZZ3CZWE123401", "JTNB11HK503049102", "5YJ3E1EA7RF208411", "WBA5A5C57FD901234", "KM8K33A59MU712890", "VF1RFA00465198422" };
+            string[] sBrands = { "Volkswagen", "Toyota", "Tesla", "BMW", "Hyundai", "Renault" };
+            int[] sModels = { 1, 2, 3, 4, 5, 6 };
+            int[] sYears = { 2021, 2022, 2024, 2020, 2023, 2019 };
+            int[] sMileages = { 34500, 18200, 4100, 52800, 12900, 76400 };
+            string[] sColors = { "Сірий", "Білий", "Синій", "Чорний", "Срібний", "Червоний" };
+            double[] sPrices = { 21500.0, 26800.0, 39400.0, 28900.0, 22300.0, 14600.0 };
+            bool[] sSold = { false, true, false, true, false, true };
+
+            int added = 0;
+            for (int i = 0; i < sVins.Length; i++)
+            {
+                if (count >= capacity)
+                {
+                    Console.WriteLine("Сховище досягло максимальної місткості.");
+                    break;
+                }
+
+                ids[count] = nextId++;
+                vins[count] = sVins[i];
+                brands[count] = sBrands[i];
+                modelIds[count] = sModels[i];
+                years[count] = sYears[i];
+                mileages[count] = sMileages[i];
+                colors[count] = sColors[i];
+                prices[count] = sPrices[i];
+                isSold[count] = sSold[i];
+                count++;
+                added++;
+            }
+
+            Console.WriteLine($"Додано готових записів: {added}. Усього записів у сховищі: {count}.");
+        }
+
+        // Зчитує не порожній текст із перевіркою мінімальної довжини після Trim()
+        static string ReadNonEmptyText(string prompt, int minLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string text = (Console.ReadLine() ?? string.Empty).Trim();
+                if (text.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: значення має містити щонайменше {minLength} символів.");
+                    continue;
+                }
+                return text;
+            }
+        }
+
+        // Зчитує логічне значення у форматі «так» або «ні» в будь-якому регістрі
+        static bool ReadBool(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string answer = (Console.ReadLine() ?? string.Empty).Trim().ToLower();
+                if (answer == "так" || answer == "yes" || answer == "y" || answer == "1")
+                {
+                    return true;
+                }
+                if (answer == "ні" || answer == "no" || answer == "n" || answer == "0")
+                {
+                    return false;
+                }
+                Console.WriteLine("Помилка: введіть «так» або «ні».");
             }
         }
 
         // Виводить головне меню застосунку на екран
-        static void ShowMenu()
+        static void ShowMenu(int count)
         {
-            Console.WriteLine("=== Автосалон ===");
-            Console.WriteLine("1 - показати всі записи (поки не зроблено)");
-            Console.WriteLine("2 - додати запис (поки не зроблено)");
+            Console.WriteLine($"=== Автосалон (записів: {count}/{Capacity}) ===");
+            Console.WriteLine("1 - показати всі записи");
+            Console.WriteLine("2 - додати запис");
             Console.WriteLine("3 - знайти за умовою (поки не зроблено)");
             Console.WriteLine("4 - змінити запис (поки не зроблено)");
             Console.WriteLine("5 - видалити запис (поки не зроблено)");
@@ -233,11 +283,7 @@ namespace AutoSalon
             Console.WriteLine("11 - довідка про тему та сутності");
             Console.WriteLine("12 - таблиця вартості авто зі збором (табулювання)");
             Console.WriteLine("13 - таблиця-звіт за марками та періодами");
-            Console.WriteLine("14 - додати значення (робочий масив ЛР9)");
-            Console.WriteLine("15 - показати масив значень (ЛР9)");
-            Console.WriteLine("16 - видалити значення за індексом (ЛР9)");
-            Console.WriteLine("17 - показати статистику масиву (ЛР9)");
-            Console.WriteLine("18 - дослід: значимий тип vs посилальний масив (ЛР9)");
+            Console.WriteLine("14 - заповнити 6 тестовими записами");
             Console.WriteLine("0 - вихід");
             Console.Write("Ваш вибір: ");
         }
